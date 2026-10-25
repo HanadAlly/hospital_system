@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Hospital Desktop System</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f4f7f6; }
+        nav button { padding: 10px 15px; margin-right: 5px; cursor: pointer; background: #007BFF; color: white; border: none; border-radius: 4px; }
+        .tab-content { display: none; margin-top: 20px; background: white; padding: 20px; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .active { display: block; }
+        input, select { margin: 5px 0 15px 0; padding: 8px; width: 100%; max-width: 300px; display: block; }
+        button.submit-btn { background: #28a745; color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 4px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background: #f2f2f2; }
+    </style>
+</head>
+<body>
+
+    <h1>🏥 Hospital Management System</h1>
+    
+    <nav>
+        <button onclick="switchTab('admin')">Admin (Users)</button>
+        <button onclick="switchTab('reception')">Reception</button>
+        <button onclick="switchTab('consultation')">1. Consultation</button>
+        <button onclick="switchTab('lab')">2. Laboratory</button>
+        <button onclick="switchTab('xray')">3. X-Ray & Imaging</button>
+        <button onclick="switchTab('chemist')">Chemist</button>
+    </nav>
+
+    <!-- ADMIN & USER LIMITS -->
+    <div id="admin" class="tab-content active">
+        <h2>User Management (Enforces Quotas)</h2>
+        <p><i>Rule: Chemist limit is max 2. Doctor section has split roles (consultation, lab, xray).</i></p>
+        <input type="text" id="username" placeholder="Username">
+        <select id="userRole">
+            <option value="receptionist">Receptionist</option>
+            <option value="consultation_doctor">Consultation Doctor</option>
+            <option value="lab_tech">Lab Technician</option>
+            <option value="xray_tech">X-Ray Technician</option>
+            <option value="chemist">Chemist (Max 2)</option>
+        </select>
+        <button class="submit-btn" onclick="createUser()">Create User</button>
+        <h3>Existing Users</h3>
+        <ul id="userList"></ul>
+    </div>
+
+    <!-- RECEPTION -->
+    <div id="reception" class="tab-content">
+        <h2>Reception: Register Patient</h2>
+        <input type="text" id="pName" placeholder="Full Name">
+        <input type="number" id="pAge" placeholder="Age">
+        <select id="pGender"><option value="Male">Male</option><option value="Female">Female</option></select>
+        <input type="text" id="pPhone" placeholder="Phone Number">
+        <input type="text" id="pAllergies" placeholder="Allergies (if any)">
+        <button class="submit-btn" onclick="registerPatient()">Register Patient</button>
+    </div>
+
+    <!-- DOCTOR: CONSULTATION -->
+    <div id="consultation" class="tab-content">
+        <h2>Doctor Consultation Room</h2>
+        <select id="consultPatientSelect"></select>
+        <input type="text" id="medName" placeholder="Prescribe Medicine Name">
+        <input type="text" id="medDosage" placeholder="Dosage (e.g., 2x daily)">
+        <button class="submit-btn" onclick="sendPrescription()">Send to Chemist</button>
+    </div>
+
+    <!-- DOCTOR: LAB -->
+    <div id="lab" class="tab-content">
+        <h2>Laboratory Department</h2>
+        <select id="labPatientSelect"></select>
+        <input type="text" id="testType" placeholder="Test Type (e.g. Blood Count)">
+        <button class="submit-btn" onclick="orderLab()">Order Lab Test</button>
+        <h3>Lab Queue</h3>
+        <table id="labTable"><tr><th>Patient</th><th>Test</th><th>Status</th></tr></table>
+    </div>
+
+    <!-- DOCTOR: X-RAY -->
+    <div id="xray" class="tab-content">
+        <h2>X-Ray & Imaging Department</h2>
+        <select id="xrayPatientSelect"></select>
+        <input type="text" id="bodyPart" placeholder="Body Part (e.g. Left Wrist)">
+        <input type="file" id="xrayFile">
+        <button class="submit-btn" onclick="orderXray()">Upload & Order X-Ray</button>
+        <h3>X-Ray Records</h3>
+        <table id="xrayTable"><tr><th>Patient</th><th>Body Part</th><th>Status</th></tr></table>
+    </div>
+
+    <!-- CHEMIST -->
+    <div id="chemist" class="tab-content">
+        <h2>Chemist / Pharmacy Queue</h2>
+        <table id="chemistTable"><tr><th>Patient</th><th>Medicine</th><th>Dosage</th><th>Status</th></tr></table>
+    </div>
+
+    <script>
+        const API = "http://localhost:8000";
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            loadDropdowns();
+        }
+
+        async function createUser() {
+            let username = document.getElementById('username').value;
+            let role = document.getElementById('userRole').value;
+            let res = await fetch(`${API}/api/users`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({username, role})
+            });
+            let data = await res.json();
+            if(!res.ok) alert(data.detail); else { alert("User created!"); loadUsers(); }
+        }
+
+        async function loadUsers() {
+            let res = await fetch(`${API}/api/users`);
+            let users = await res.json();
+            document.getElementById('userList').innerHTML = users.map(u => `<li>${u.username} (${u.role})</li>`).join('');
+        }
+
+        async function registerPatient() {
+            let data = {
+                full_name: document.getElementById('pName').value,
+                age: parseInt(document.getElementById('pAge').value),
+                gender: document.getElementById('pGender').value,
+                phone: document.getElementById('pPhone').value,
+                allergies: document.getElementById('pAllergies').value
+            };
+            await fetch(`${API}/api/patients`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+            alert("Patient registered successfully!");
+        }
+
+        async function loadDropdowns() {
+            let res = await fetch(`${API}/api/patients`);
+            let patients = await res.json();
+            let options = patients.map(p => `<option value="${p.id}">${p.full_name} (ID: ${p.id})</option>`).join('');
+            document.getElementById('consultPatientSelect').innerHTML = options;
+            document.getElementById('labPatientSelect').innerHTML = options;
+            document.getElementById('xrayPatientSelect').innerHTML = options;
+
+            // Load tables
+            loadLabQueue();
+            loadXrayQueue();
+            loadChemistQueue();
+        }
+
+        async function orderLab() {
+            let data = { patient_id: parseInt(document.getElementById('labPatientSelect').value), test_type: document.getElementById('testType').value };
+            await fetch(`${API}/api/lab-orders`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+            loadLabQueue();
+        }
+
+        async function loadLabQueue() {
+            let res = await fetch(`${API}/api/lab-orders`);
+            let orders = await res.json();
+            let html = "<tr><th>Patient</th><th>Test</th><th>Status</th></tr>";
+            orders.forEach(o => html += `<tr><td>${o.full_name}</td><td>${o.test_type}</td><td>${o.status}</td></tr>`);
+            document.getElementById('labTable').innerHTML = html;
+        }
+
+        async function orderXray() {
+            let formData = new FormData();
+            formData.append("patient_id", document.getElementById('xrayPatientSelect').value);
+            formData.append("body_part", document.getElementById('bodyPart').value);
+            formData.append("file", document.getElementById('xrayFile').files[0]);
+
+            await fetch(`${API}/api/xray-orders`, { method: 'POST', body: formData });
+            loadXrayQueue();
+        }
+
+        async function loadXrayQueue() {
+            let res = await fetch(`${API}/api/xray-orders`);
+            let orders = await res.json();
+            let html = "<tr><th>Patient</th><th>Body Part</th><th>Status</th></tr>";
+            orders.forEach(o => html += `<tr><td>${o.full_name}</td><td>${o.body_part}</td><td>${o.status}</td></tr>`);
+            document.getElementById('xrayTable').innerHTML = html;
+        }
+
+        async function sendPrescription() {
+            let data = {
+                patient_id: parseInt(document.getElementById('consultPatientSelect').value),
+                medicine: document.getElementById('medName').value,
+                dosage: document.getElementById('medDosage').value
+            };
+            await fetch(`${API}/api/prescriptions`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+            alert("Prescription sent to Chemist!");
+        }
+
+        async function loadChemistQueue() {
+            let res = await fetch(`${API}/api/prescriptions`);
+            let prescs = await res.json();
+            let html = "<tr><th>Patient</th><th>Medicine</th><th>Dosage</th><th>Status</th></tr>";
+            prescs.forEach(p => html += `<tr><td>${p.full_name}</td><td>${p.medicine}</td><td>${p.dosage}</td><td>${p.status}</td></tr>`);
+            document.getElementById('chemistTable').innerHTML = html;
+        }
+
+        loadUsers();
+    </script>
+</body>
+</html>
